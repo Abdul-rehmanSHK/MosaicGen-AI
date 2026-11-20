@@ -840,87 +840,100 @@ export async function processMosaicGeneration(
     }
   }
 
-  // 2. Try Google Gemini Image Generation if GEMINI_API_KEY is configured (for scratch generations or unmasked spaces)
+  // 2. Try Google Gemini / Nano Banana Image Generation if GEMINI_API_KEY is configured (for scratch generations or unmasked spaces)
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (!resultImageUrl && geminiApiKey) {
-    const geminiModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
-    console.log(`[AI GENERATION] Dispatching to Gemini image model (${geminiModel})...`);
+    const preferredModel = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
+    const candidateModels = Array.from(new Set([
+      preferredModel,
+      "gemini-3.1-flash-image",
+      "gemini-2.5-flash-image",
+      "nano-banana-pro-preview",
+      "gemini-3.1-flash-lite-image",
+    ]));
 
-    try {
-      if (geminiModel.toLowerCase().includes("imagen")) {
-        // Imagen 3 predict API
-        const imagenRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:predict?key=${geminiApiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              instances: [{ prompt: fullPrompt }],
-              parameters: {
-                sampleCount: 1,
-                aspectRatio: "1:1",
-              },
-            }),
-          }
-        );
+    for (const geminiModel of candidateModels) {
+      if (resultImageUrl) break;
+      console.log(`[AI GENERATION] Dispatching to Nano Banana image model (${geminiModel})...`);
 
-        const imagenData: any = await imagenRes.json();
-        if (imagenRes.ok && imagenData.predictions?.[0]?.bytesBase64Encoded) {
-          resultImageUrl = `data:image/png;base64,${imagenData.predictions[0].bytesBase64Encoded}`;
-          console.log("[IMAGEN SUCCESS] ✅ Live Imagen 3 Mosaic Render Generated successfully!");
-        } else {
-          console.warn("[IMAGEN NOTICE]:", imagenData.error?.message || "Model response did not contain image data.");
-        }
-      } else {
-        // Gemini multimodal image generation API (nano-banana-pro-preview, gemini-2.5-flash-image, etc.)
-        const parts: any[] = [];
-
-        // If user uploaded a room photo / reference image, supply as inline multimodal context
-        if (inputImageBase64 && inputImageBase64.startsWith("data:image")) {
-          const [header, base64Data] = inputImageBase64.split(",");
-          const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
-          parts.push({
-            inlineData: {
-              mimeType,
-              data: base64Data,
-            },
-          });
-        }
-
-        parts.push({
-          text: `You are an elite architectural mosaic specialist. Based on the uploaded space photo: ${surfaceGuideline} Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines laid seamlessly onto the target surface.`,
-        });
-
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                responseModalities: ["IMAGE"],
-              },
-            }),
-          }
-        );
-
-        const geminiData: any = await geminiRes.json();
-
-        if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
-          const imagePart = geminiData.candidates[0].content.parts.find(
-            (p: any) => p.inlineData?.data
+      try {
+        if (geminiModel.toLowerCase().includes("imagen")) {
+          // Imagen 3 predict API
+          const imagenRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:predict?key=${geminiApiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                instances: [{ prompt: fullPrompt }],
+                parameters: {
+                  sampleCount: 1,
+                  aspectRatio: "1:1",
+                },
+              }),
+            }
           );
-          if (imagePart) {
-            resultImageUrl = `data:${imagePart.inlineData.mimeType || "image/png"};base64,${imagePart.inlineData.data}`;
-            console.log("[GEMINI SUCCESS] ✅ Live Gemini Mosaic Render Generated successfully!");
+
+          const imagenData: any = await imagenRes.json();
+          if (imagenRes.ok && imagenData.predictions?.[0]?.bytesBase64Encoded) {
+            resultImageUrl = `data:image/png;base64,${imagenData.predictions[0].bytesBase64Encoded}`;
+            console.log(`[NANO BANANA SUCCESS] ✅ Live Mosaic Render Generated with ${geminiModel}!`);
+            break;
+          } else {
+            console.warn(`[NANO BANANA NOTICE] ${geminiModel}:`, imagenData.error?.message || "No image data returned.");
           }
         } else {
-          console.warn("[GEMINI NOTICE]:", geminiData.error?.message || "Model response did not contain image data.");
+          // Gemini multimodal image generation API (Nano Banana family)
+          const parts: any[] = [];
+
+          // If user uploaded a room photo / reference image, supply as inline multimodal context
+          if (inputImageBase64 && inputImageBase64.startsWith("data:image")) {
+            const [header, base64Data] = inputImageBase64.split(",");
+            const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
+            parts.push({
+              inlineData: {
+                mimeType,
+                data: base64Data,
+              },
+            });
+          }
+
+          parts.push({
+            text: `You are an elite architectural mosaic specialist. Based on the uploaded space photo: ${surfaceGuideline} Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines laid seamlessly onto the target surface.`,
+          });
+
+          const geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig: {
+                  responseModalities: ["IMAGE"],
+                },
+              }),
+            }
+          );
+
+          const geminiData: any = await geminiRes.json();
+
+          if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
+            const imagePart = geminiData.candidates[0].content.parts.find(
+              (p: any) => p.inlineData?.data
+            );
+            if (imagePart) {
+              resultImageUrl = `data:${imagePart.inlineData.mimeType || "image/png"};base64,${imagePart.inlineData.data}`;
+              console.log(`[NANO BANANA SUCCESS] ✅ Live Mosaic Render Generated with ${geminiModel}!`);
+              break;
+            }
+          } else {
+            console.warn(`[NANO BANANA NOTICE] ${geminiModel}:`, geminiData.error?.message || "No image data returned.");
+          }
         }
+      } catch (geminiErr: any) {
+        console.warn(`[NANO BANANA WARNING] Error querying ${geminiModel}:`, geminiErr?.message || geminiErr);
       }
-    } catch (geminiErr: any) {
-      console.warn("[GEMINI WARNING] ⚠️ Call error:", geminiErr?.message || geminiErr);
     }
   }
 
