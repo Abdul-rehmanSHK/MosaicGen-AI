@@ -555,6 +555,94 @@ function generateArtisanMosaicSvg(
   `;
 }
 
+/**
+ * Helper: Calls Nano Banana 3 (`gemini-nano-banana-3` / `gemini-3-pro-image`)
+ * to generate a bespoke high-resolution mosaic image or tile texture buffer strictly following user prompt & settings.
+ */
+async function generateWithNanoBanana3(params: {
+  promptText: string;
+  inputImageBase64?: string;
+}): Promise<{ dataUrl: string; buffer: Buffer } | null> {
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (!geminiApiKey) return null;
+
+  const rawEnvModel = process.env.GEMINI_IMAGE_MODEL?.trim();
+  const preferredModel =
+    rawEnvModel && !rawEnvModel.toLowerCase().includes("flash")
+      ? rawEnvModel
+      : "gemini-nano-banana-3";
+
+  const candidateModels = Array.from(
+    new Set([
+      preferredModel,
+      "gemini-nano-banana-3",
+      "gemini-3-pro-image",
+      "gemini-3-pro-image-preview",
+    ])
+  );
+
+  const parts: any[] = [];
+  if (params.inputImageBase64 && params.inputImageBase64.startsWith("data:image")) {
+    const [header, base64Data] = params.inputImageBase64.split(",");
+    const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
+    parts.push({
+      inlineData: {
+        mimeType,
+        data: base64Data,
+      },
+    });
+  }
+
+  parts.push({ text: params.promptText });
+
+  for (const nanoModel of candidateModels) {
+    console.log(`[NANO BANANA 3] Dispatching synthesis to ${nanoModel}...`);
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${nanoModel}:generateContent?key=${geminiApiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseModalities: ["IMAGE"],
+            },
+          }),
+        }
+      );
+
+      clearTimeout(timeoutId);
+      const geminiData: any = await geminiRes.json();
+
+      if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
+        const imagePart = geminiData.candidates[0].content.parts.find(
+          (p: any) => p.inlineData?.data
+        );
+        if (imagePart) {
+          const mime = imagePart.inlineData.mimeType || "image/png";
+          const b64 = imagePart.inlineData.data;
+          console.log(`[NANO BANANA 3 SUCCESS] ✅ Generated bespoke mosaic render with ${nanoModel}!`);
+          return {
+            dataUrl: `data:${mime};base64,${b64}`,
+            buffer: Buffer.from(b64, "base64"),
+          };
+        }
+      } else {
+        console.warn(`[NANO BANANA 3 NOTICE] ${nanoModel}:`, geminiData.error?.message || "No image data returned.");
+      }
+    } catch (err: any) {
+      console.warn(`[NANO BANANA 3 WARNING] Error querying ${nanoModel}:`, err?.message || err);
+    }
+  }
+
+  return null;
+}
+
 async function compositeMosaicOntoRoomPhoto(params: {
   inputImageBase64: string;
   maskBase64?: string;
@@ -563,6 +651,7 @@ async function compositeMosaicOntoRoomPhoto(params: {
   finish: string;
   groutColor: string;
   box_2d?: [number, number, number, number] | number[];
+  polygon?: [number, number][] | number[][];
   referenceProductImageUrl?: string;
 }): Promise<string | null> {
   try {
@@ -590,24 +679,38 @@ async function compositeMosaicOntoRoomPhoto(params: {
     }
 
     const finishKey = params.finish in FINISH_ARCHITECTURAL_SPECS ? params.finish : "Polished High-Gloss";
-    const isHighGloss = finishKey === "Polished High-Gloss";
+    const finishDetail = FINISH_ARCHITECTURAL_SPECS[finishKey];
     const groutConfig = GROUT_ARCHITECTURAL_SPECS[params.groutColor] || GROUT_ARCHITECTURAL_SPECS["Champagne Gold"];
     const grout = groutConfig.hexColor;
     const groutBorder = groutConfig.borderColor;
 
     const styles = await parseDesignPromptWithAI(params.prompt, params.placement);
 
+    // Build strict texture synthesis prompt incorporating every user instruction & setting
+    const texturePrompt = `Pure seamless flat architectural mosaic tile texture artwork ONLY (no room walls, no furniture, edge-to-edge mosaic tesserae pattern). Design specification: ${params.prompt}. Placement style: ${params.placement}. Surface Finish: ${finishKey} (${finishDetail}). Grout Line Specification: ${params.groutColor} (${groutConfig.promptSpec}). Authentic hand-cut marble, glass, or ceramic tesserae chips with crisp grout lines, 8k macro photorealistic artisan craftsmanship.`;
+
     // =========================================================================
-    // CASE A: User painted an inpainting mask (strict mask-guided composite)
+    // CASE A: User painted a Manual Mask OR AI detected a surface mask
+    // Strictly confine mosaic pixels 100% inside masked photo coordinates!
     // =========================================================================
     if (params.maskBase64) {
-      console.log("[COMPOSITOR] 🎨 Synthesizing full-resolution mosaic texture for inpainting mask...");
-      
-      let mosaicBuffer: Buffer = Buffer.alloc(0);
-      let usedRealImage = false;
+      console.log("[COMPOSITOR] 🎨 Synthesizing mosaic texture strictly for masked photo region...");
 
-      // If user selected an authentic reference product, resize that product texture
-      if (params.referenceProductImageUrl) {
+      let mosaicBuffer: Buffer = Buffer.alloc(0);
+      let hasTexture = false;
+
+      // 1. Try Nano Banana 3 bespoke mosaic texture generation first!
+      const nanoTexture = await generateWithNanoBanana3({ promptText: texturePrompt });
+      if (nanoTexture) {
+        mosaicBuffer = await sharp(nanoTexture.buffer)
+          .resize(imgWidth, imgHeight, { fit: "cover" })
+          .png()
+          .toBuffer();
+        hasTexture = true;
+      }
+
+      // 2. If user explicitly picked an inspiration reference item (and Nano Banana didn't return), use reference
+      if (!hasTexture && params.referenceProductImageUrl) {
         try {
           let refBuffer: Buffer | null = null;
           if (params.referenceProductImageUrl.startsWith("data:image")) {
@@ -618,19 +721,20 @@ async function compositeMosaicOntoRoomPhoto(params: {
           }
           if (refBuffer) {
             mosaicBuffer = await sharp(refBuffer).resize(imgWidth, imgHeight, { fit: "cover" }).png().toBuffer();
-            usedRealImage = true;
+            hasTexture = true;
           }
         } catch (err) {
           console.warn("[COMPOSITOR REFERENCE IMAGE NOTICE]:", err);
         }
       }
 
-      if (!usedRealImage) {
+      // 3. Resilient AI-parsed Artisan Tesserae SVG Synthesizer (strictly reflects prompt colors, motif, finish & grout)
+      if (!hasTexture) {
         const svgString = generateArtisanMosaicSvg(imgWidth, imgHeight, styles, finishKey, grout, groutBorder);
         mosaicBuffer = await sharp(Buffer.from(svgString)).png().toBuffer();
       }
 
-      // Decode and resize user painted inpainting mask
+      // Decode and resize user painted inpainting mask strictly to photo dimensions (imgWidth x imgHeight)
       const maskRawBase64 = params.maskBase64.includes(",")
         ? params.maskBase64.split(",")[1]
         : params.maskBase64;
@@ -648,7 +752,9 @@ async function compositeMosaicOntoRoomPhoto(params: {
         .raw()
         .toBuffer();
 
-      // Interleave mosaic RGB with mask Alpha: White / gold strokes = 255 (mosaic visible), Black/transparent = 0 (room photo untouched)
+      // Interleave mosaic RGB with mask Alpha:
+      // White / gold painted strokes = 255 (mosaic visible strictly inside mask)
+      // Black / unpainted pixels = 0 (original uploaded photo 100% untouched, zero spill outside!)
       const rgbaBuffer = Buffer.alloc(imgWidth * imgHeight * 4);
       let maskedPixelCount = 0;
 
@@ -667,7 +773,7 @@ async function compositeMosaicOntoRoomPhoto(params: {
         rgbaBuffer[i * 4 + 3] = isMasked ? 255 : 0;
       }
 
-      console.log(`[COMPOSITOR] Inpainting applied to ${maskedPixelCount} masked pixels (${Math.round((maskedPixelCount / (imgWidth * imgHeight)) * 100)}% of space photo)`);
+      console.log(`[COMPOSITOR] Strict mask applied to ${maskedPixelCount} pixels (${Math.round((maskedPixelCount / (imgWidth * imgHeight)) * 100)}% inside space photo)`);
 
       const maskedMosaic = await sharp(rgbaBuffer, {
         raw: { width: imgWidth, height: imgHeight, channels: 4 }
@@ -682,21 +788,44 @@ async function compositeMosaicOntoRoomPhoto(params: {
     }
 
     // =========================================================================
-    // CASE B: No mask painted - target detected surface box or placement plane
-    // Apply soft feathered margins and architectural blending to prevent harsh rectangular lines
+    // CASE B: No manual mask drawn - target detected polygon / box_2d strictly clamped inside photo
     // =========================================================================
+    if (params.polygon && params.polygon.length >= 3) {
+      // Build exact SVG polygon mask strictly clamped to [0..imgWidth, 0..imgHeight]
+      const polyPoints = params.polygon
+        .map((pt) => {
+          const px = Math.max(0, Math.min(imgWidth, Math.round((Number(pt[0]) / 1000) * imgWidth)));
+          const py = Math.max(0, Math.min(imgHeight, Math.round((Number(pt[1]) / 1000) * imgHeight)));
+          return `${px},${py}`;
+        })
+        .join(" ");
+
+      const polyMaskSvg = `<svg width="${imgWidth}" height="${imgHeight}" xmlns="http://www.w3.org/2000/svg"><rect width="${imgWidth}" height="${imgHeight}" fill="#000000"/><polygon points="${polyPoints}" fill="#FFFFFF"/></svg>`;
+      const polyMaskBase64 = `data:image/png;base64,${(await sharp(Buffer.from(polyMaskSvg)).png().toBuffer()).toString("base64")}`;
+
+      return compositeMosaicOntoRoomPhoto({
+        ...params,
+        maskBase64: polyMaskBase64,
+      });
+    }
+
     let top = 0;
     let left = 0;
     let width = imgWidth;
     let height = imgHeight;
 
     if (params.box_2d && params.box_2d.length === 4) {
-      top = Math.max(0, Math.round((params.box_2d[0] / 1000) * imgHeight));
-      left = Math.max(0, Math.round((params.box_2d[1] / 1000) * imgWidth));
-      height = Math.max(30, Math.round(((params.box_2d[2] - params.box_2d[0]) / 1000) * imgHeight));
-      width = Math.max(30, Math.round(((params.box_2d[3] - params.box_2d[1]) / 1000) * imgWidth));
+      const cYmin = Math.max(0, Math.min(980, Number(params.box_2d[0]) || 0));
+      const cXmin = Math.max(0, Math.min(980, Number(params.box_2d[1]) || 0));
+      const cYmax = Math.max(cYmin + 20, Math.min(1000, Number(params.box_2d[2]) || 1000));
+      const cXmax = Math.max(cXmin + 20, Math.min(1000, Number(params.box_2d[3]) || 1000));
+
+      top = Math.round((cYmin / 1000) * imgHeight);
+      left = Math.round((cXmin / 1000) * imgWidth);
+      height = Math.min(imgHeight - top, Math.max(30, Math.round(((cYmax - cYmin) / 1000) * imgHeight)));
+      width = Math.min(imgWidth - left, Math.max(30, Math.round(((cXmax - cXmin) / 1000) * imgWidth)));
     } else {
-      // Architectural perspective bounds based on placement type
+      // Architectural perspective bounds strictly inside photo dimensions
       if (params.placement === "Floor Medallion" || params.placement.toLowerCase().includes("floor")) {
         top = Math.round(imgHeight * 0.52);
         left = Math.round(imgWidth * 0.18);
@@ -713,7 +842,6 @@ async function compositeMosaicOntoRoomPhoto(params: {
         width = Math.round(imgWidth * 0.80);
         height = Math.round(imgHeight * 0.50);
       } else {
-        // Accent Wall / Auto-detect
         top = Math.round(imgHeight * 0.14);
         left = Math.round(imgWidth * 0.10);
         width = Math.round(imgWidth * 0.80);
@@ -722,9 +850,15 @@ async function compositeMosaicOntoRoomPhoto(params: {
     }
 
     let mosaicBuffer: Buffer = Buffer.alloc(0);
-    let usedRealImage = false;
+    let hasTexture = false;
 
-    if (params.referenceProductImageUrl) {
+    const nanoTexture = await generateWithNanoBanana3({ promptText: texturePrompt });
+    if (nanoTexture) {
+      mosaicBuffer = await sharp(nanoTexture.buffer).resize(width, height, { fit: "cover" }).png().toBuffer();
+      hasTexture = true;
+    }
+
+    if (!hasTexture && params.referenceProductImageUrl) {
       try {
         let refBuffer: Buffer | null = null;
         if (params.referenceProductImageUrl.startsWith("data:image")) {
@@ -735,14 +869,14 @@ async function compositeMosaicOntoRoomPhoto(params: {
         }
         if (refBuffer) {
           mosaicBuffer = await sharp(refBuffer).resize(width, height, { fit: "cover" }).png().toBuffer();
-          usedRealImage = true;
+          hasTexture = true;
         }
       } catch (err) {
         console.warn("[COMPOSITOR REAL IMAGE NOTICE]:", err);
       }
     }
 
-    if (!usedRealImage) {
+    if (!hasTexture) {
       const svgPattern = generateArtisanMosaicSvg(width, height, styles, finishKey, grout, groutBorder);
       mosaicBuffer = await sharp(Buffer.from(svgPattern)).resize(width, height).png().toBuffer();
     }
@@ -817,109 +951,22 @@ export async function processMosaicGeneration(
 
   let resultImageUrl = "";
 
-  // 1. Top Priority for Inpainting Mask: When user draws a mask on their space photo,
-  // execute pixel-perfect inpainting directly onto the masked region while preserving their room/portrait 100%!
-  if (isRoomInpainting && inputImageBase64 && params.maskBase64) {
-    console.log(`[INPAINTING] Processing mask composite for prompt: "${prompt.slice(0, 80)}..."`);
-    const composited = await compositeMosaicOntoRoomPhoto({
-      inputImageBase64,
-      maskBase64: params.maskBase64,
-      placement,
-      prompt,
-      finish,
-      groutColor,
-      box_2d: params.surfaceDetection?.box_2d,
-      referenceProductImageUrl: params.referenceProductImageUrl,
-    });
-    if (composited) {
-      resultImageUrl = composited;
-      console.log("[INPAINTING] Mask composite completed successfully.");
-    }
-  }
-
-  // 2. Latest Nano Banana 3 Image Generation Engine (Flash image & legacy models removed)
-  const geminiApiKey = process.env.GEMINI_API_KEY;
-  if (!resultImageUrl && geminiApiKey) {
-    const rawEnvModel = process.env.GEMINI_IMAGE_MODEL?.trim();
-    // Guard against stale flash-image env configs: strictly enforce latest Nano Banana 3 / Gemini 3 Pro Image models
-    const preferredModel =
-      rawEnvModel && !rawEnvModel.toLowerCase().includes("flash")
-        ? rawEnvModel
-        : "gemini-nano-banana-3";
-
-    const candidateModels = Array.from(
-      new Set([
-        preferredModel,
-        "gemini-nano-banana-3",
-        "gemini-3-pro-image",
-        "gemini-3-pro-image-preview",
-      ])
-    );
-
-    const parts: any[] = [];
-    if (inputImageBase64 && inputImageBase64.startsWith("data:image")) {
-      const [header, base64Data] = inputImageBase64.split(",");
-      const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
-      parts.push({
-        inlineData: {
-          mimeType,
-          data: base64Data,
-        },
-      });
-    }
-
-    parts.push({
-      text: `You are an elite architectural mosaic specialist. Based on the architectural specification: ${surfaceGuideline} Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines laid seamlessly onto the target surface.`,
-    });
-
-    for (const nanoModel of candidateModels) {
-      if (resultImageUrl) break;
-      console.log(`[NANO BANANA 3] Dispatching image synthesis to ${nanoModel}...`);
-
-      try {
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${nanoModel}:generateContent?key=${geminiApiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                responseModalities: ["IMAGE"],
-              },
-            }),
-          }
-        );
-
-        const geminiData: any = await geminiRes.json();
-
-        if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
-          const imagePart = geminiData.candidates[0].content.parts.find(
-            (p: any) => p.inlineData?.data
-          );
-          if (imagePart) {
-            resultImageUrl = `data:${imagePart.inlineData.mimeType || "image/png"};base64,${imagePart.inlineData.data}`;
-            console.log(`[NANO BANANA 3 SUCCESS] ✅ Live Mosaic Render Generated with ${nanoModel}!`);
-            break;
-          }
-        } else {
-          console.warn(`[NANO BANANA 3 NOTICE] ${nanoModel}:`, geminiData.error?.message || "No image data returned.");
-        }
-      } catch (geminiErr: any) {
-        console.warn(`[NANO BANANA 3 WARNING] Error querying ${nanoModel}:`, geminiErr?.message || geminiErr);
-      }
-    }
-  }
-
-  // 4. Space Photo Compositor: If user uploaded a distinct room photo, composite the bespoke mosaic into the detected surface boundary
-  if (!resultImageUrl && isRoomInpainting && inputImageBase64) {
+  // 1. Strict Photo Mask / Surface Inpainting Pipeline:
+  // When user uploads a room photo (with a manual drawn mask OR a detected surface polygon/box),
+  // synthesize the bespoke mosaic texture (via Nano Banana 3 -> AI Vector Synthesizer) and composite
+  // strictly inside the masked pixels so ZERO changes occur outside the mask or photo bounds!
+  if (isRoomInpainting && inputImageBase64) {
     const isSameAsReference = Boolean(
+      !params.maskBase64 &&
       params.referenceProductImageUrl &&
       params.inputImageUrl &&
-      (params.referenceProductImageUrl === params.inputImageUrl || params.referenceProductImageUrl.includes(params.inputImageUrl) || params.inputImageUrl.includes(params.referenceProductImageUrl))
+      (params.referenceProductImageUrl === params.inputImageUrl ||
+        params.referenceProductImageUrl.includes(params.inputImageUrl) ||
+        params.inputImageUrl.includes(params.referenceProductImageUrl))
     );
 
     if (!isSameAsReference) {
+      console.log(`[INPAINTING] Executing strict photo-locked composite (Placement="${placement}", ManualMask=${Boolean(params.maskBase64)})...`);
       const composited = await compositeMosaicOntoRoomPhoto({
         inputImageBase64,
         maskBase64: params.maskBase64,
@@ -928,12 +975,24 @@ export async function processMosaicGeneration(
         finish,
         groutColor,
         box_2d: params.surfaceDetection?.box_2d,
+        polygon: params.surfaceDetection?.polygon,
         referenceProductImageUrl: params.referenceProductImageUrl,
       });
       if (composited) {
         resultImageUrl = composited;
-        console.log(`[MOSAIC PIPELINE] 🎨 Composited bespoke mosaic onto detected "${placement}" surface of user room photo!`);
+        console.log("[INPAINTING] Strict photo-locked composite completed successfully.");
       }
+    }
+  }
+
+  // 2. Direct Nano Banana 3 Image Synthesis (when generating from scratch / without an uploaded room photo)
+  if (!resultImageUrl) {
+    const nanoDirect = await generateWithNanoBanana3({
+      promptText: `You are an elite architectural mosaic specialist. Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt and settings: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines.`,
+      inputImageBase64,
+    });
+    if (nanoDirect) {
+      resultImageUrl = nanoDirect.dataUrl;
     }
   }
 

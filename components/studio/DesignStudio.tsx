@@ -316,7 +316,7 @@ export function DesignStudio({
     setRoomPhotoName(null);
     setHasDrawnMask(false);
     setDetectedSurface(null);
-    canvasRef.current?.clearCanvas();
+    canvasRef.current?.resetPhotoAndMask?.();
   };
 
   const handleClearMaskOnly = () => {
@@ -442,21 +442,15 @@ export function DesignStudio({
             if (initialSelectedProductId && data.some(p => p.id === initialSelectedProductId)) {
               setSelectedProductId(initialSelectedProductId);
               const selected = data.find(p => p.id === initialSelectedProductId);
-              setPrompt(`A beautiful variation inspired by ${selected.title}, custom mosaic art...`);
-            } else if (data[0]) {
-              setSelectedProductId(data[0].id);
+              if (selected) setPrompt(`A beautiful variation inspired by ${selected.title}, custom mosaic art...`);
             }
           }
         })
         .catch(() => {});
-    } else {
-      if (initialSelectedProductId && products.some(p => p.id === initialSelectedProductId)) {
-        setSelectedProductId(initialSelectedProductId);
-        const selected = products.find(p => p.id === initialSelectedProductId);
-        if (selected) setPrompt(`A beautiful variation inspired by ${selected.title}, custom mosaic art...`);
-      } else if (products[0] && !selectedProductId) {
-        setSelectedProductId(products[0].id);
-      }
+    } else if (initialSelectedProductId && products.some(p => p.id === initialSelectedProductId)) {
+      setSelectedProductId(initialSelectedProductId);
+      const selected = products.find(p => p.id === initialSelectedProductId);
+      if (selected) setPrompt(`A beautiful variation inspired by ${selected.title}, custom mosaic art...`);
     }
   }, [products, initialSelectedProductId]);
 
@@ -532,10 +526,11 @@ export function DesignStudio({
         body: JSON.stringify({
           prompt,
           placement,
-          productId: selectedProductId || selectedDesignItem?.id || undefined,
-          referenceProductImageUrl: selectedDesignItem?.image || selectedProduct?.sampleImageUrl || undefined,
-          referenceProductTitle: selectedDesignItem?.title || selectedProduct?.title || undefined,
-          referenceProductCategory: selectedDesignItem?.category || selectedProduct?.category || undefined,
+          // Strictly only attach reference product when user explicitly selected an inspiration item or URL productId
+          productId: selectedDesignItem?.id || (initialSelectedProductId ? selectedProductId : undefined) || undefined,
+          referenceProductImageUrl: selectedDesignItem?.image || (initialSelectedProductId ? selectedProduct?.sampleImageUrl : undefined) || undefined,
+          referenceProductTitle: selectedDesignItem?.title || (initialSelectedProductId ? selectedProduct?.title : undefined) || undefined,
+          referenceProductCategory: selectedDesignItem?.category || (initialSelectedProductId ? selectedProduct?.category : undefined) || undefined,
           inputImageBase64,
           inputImageUrl,
           maskBase64,
@@ -778,6 +773,52 @@ export function DesignStudio({
                 />
               </div>
 
+              {/* Surface Finish & Grout Specifications */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-stone-400">
+                    SURFACE FINISH
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FINISHES.map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setFinish(f)}
+                        className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer font-medium ${
+                          finish === f
+                            ? "bg-white text-stone-900 border border-solid border-gold-500 shadow-2xs font-semibold ring-1 ring-gold-400/30"
+                            : "bg-stone-100/80 hover:bg-stone-200/80 text-stone-600 border border-transparent"
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-stone-400">
+                    GROUT SPECIFICATION
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {GROUT_COLORS.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGroutColor(g)}
+                        className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer font-medium ${
+                          groutColor === g
+                            ? "bg-white text-stone-900 border border-solid border-gold-500 shadow-2xs font-semibold ring-1 ring-gold-400/30"
+                            : "bg-stone-100/80 hover:bg-stone-200/80 text-stone-600 border border-transparent"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               {/* Action row with Render button */}
               <div className="pt-2 border-t border-stone-100 flex items-center justify-end">
                 <button
@@ -841,8 +882,25 @@ export function DesignStudio({
 
           {/* Screenshot 3 Unified Studio Banner Card */}
           <div className="w-full max-w-7xl mx-auto rounded-2xl bg-white border border-stone-200/90 shadow-sm p-4 sm:p-6 flex flex-col gap-4 sm:gap-5 transition-all">
-            {/* Upload Box: Solid Gold border with thumbnail, title, subtitle, shield note & upload button */}
-            <div className="w-full rounded-xl border border-solid border-gold-400 hover:border-gold-500 bg-stone-50/40 hover:bg-gold-50/20 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all shadow-2xs">
+            {/* Upload Box: Solid Gold border with Drag & Drop, thumbnail, title, subtitle, shield note & upload button */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const droppedFile = e.dataTransfer.files?.[0];
+                if (droppedFile) processUploadedFile(droppedFile);
+              }}
+              className={`w-full rounded-xl border border-solid transition-all shadow-2xs p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+                isDragging
+                  ? "border-gold-500 bg-amber-50/50 ring-2 ring-gold-400/30"
+                  : "border-gold-400 hover:border-gold-500 bg-stone-50/40 hover:bg-gold-50/20"
+              }`}
+            >
               <div className="flex items-center gap-3.5 sm:gap-4">
                 <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-stone-200 bg-stone-100 shrink-0 shadow-2xs flex items-center justify-center">
                   {roomPhotoUrl ? (
@@ -936,14 +994,21 @@ export function DesignStudio({
             </div>
 
             {/* Where Should It Go? Pills & Circular ArrowUp Submit Button */}
-            <div className="flex flex-col gap-2 pt-1">
-              <div className="text-[11px] font-semibold tracking-[0.16em] uppercase text-stone-400">
-                WHERE SHOULD IT GO?
+            <div className="flex flex-col gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold tracking-[0.16em] uppercase text-stone-400">
+                  WHERE SHOULD IT GO?
+                </div>
+                {hasDrawnMask && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-semibold">
+                    <Check className="w-3 h-3" /> Strict Photo Mask Locked ({placement === "Custom Mask" ? "Manual Mask" : placement})
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  {PLACEMENTS.map((item) => {
+                  {[...PLACEMENTS, ...customPlacements].map((item) => {
                     const isSelected = placement === item.id;
                     return (
                       <button
@@ -966,7 +1031,7 @@ export function DesignStudio({
                   type="button"
                   onClick={handleGenerateClick}
                   disabled={isGenerating}
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-stone-300 hover:bg-stone-900 text-stone-700 hover:text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm shrink-0 ml-auto cursor-pointer"
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-stone-900 hover:bg-stone-800 text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm shrink-0 ml-auto cursor-pointer"
                   title="Generate bespoke mosaic"
                 >
                   {isGenerating ? (
@@ -975,6 +1040,49 @@ export function DesignStudio({
                     <ArrowUp className="w-5 h-5" />
                   )}
                 </button>
+              </div>
+
+              {/* Surface Finish & Grout Settings Row */}
+              <div className="pt-2.5 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-stone-400 mr-1">
+                    FINISH:
+                  </span>
+                  {FINISHES.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFinish(f)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] transition-all cursor-pointer ${
+                        finish === f
+                          ? "bg-stone-900 text-white font-semibold shadow-2xs"
+                          : "bg-stone-100/80 hover:bg-stone-200/70 text-stone-600"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-stone-400 mr-1">
+                    GROUT:
+                  </span>
+                  {GROUT_COLORS.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGroutColor(g)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] transition-all cursor-pointer ${
+                        groutColor === g
+                          ? "bg-stone-900 text-white font-semibold shadow-2xs"
+                          : "bg-stone-100/80 hover:bg-stone-200/70 text-stone-600"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1099,15 +1207,15 @@ export function DesignStudio({
               <div className="flex flex-col gap-2 text-xs text-stone-600 pt-2 border-t border-stone-200">
                 <div className="flex justify-between">
                   <span className="text-stone-500">Selected Style:</span>
-                  <span className="font-semibold text-stone-900">{selectedProduct?.title || "Bespoke Italian"}</span>
+                  <span className="font-semibold text-stone-900">{selectedDesignItem?.title || "Bespoke Custom Prompt"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-stone-500">Surface Placement:</span>
                   <span className="font-semibold text-stone-900">{placement}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-stone-500">Surface Finish:</span>
-                  <span className="font-semibold text-stone-900">Artisan Polished Marble</span>
+                  <span className="text-stone-500">Finish & Grout:</span>
+                  <span className="font-semibold text-stone-900">{finish} · {groutColor}</span>
                 </div>
               </div>
             </div>

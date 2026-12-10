@@ -7,6 +7,7 @@ export interface CanvasDrawRef {
   getMaskBase64: () => string | null;
   getInputImageBase64: () => string | null;
   clearCanvas: () => void;
+  resetPhotoAndMask?: () => void;
   loadPresetImage: (url: string) => void;
   loadCustomImage?: (dataUrl: string) => void;
   resizeCanvas?: () => void;
@@ -183,8 +184,15 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
     setHasMaskStrokes(false);
   };
 
-  // Drawing event handlers
+  const resetPhotoAndMask = () => {
+    clearCanvas();
+    setBackgroundImageElement(null);
+    setHasBackgroundImage(false);
+  };
+
+  // Drawing event handlers - strictly only allow drawing when an image is uploaded
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!hasBackgroundImage || !backgroundImageElement) return;
     setIsDrawing(true);
     draw(e);
   };
@@ -217,15 +225,16 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
     const scaleX = canvas.width / (rect.width || 1);
     const scaleY = canvas.height / (rect.height || 1);
 
-    // Strictly clamp within canvas/photo bounds
-    const x = Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX));
-    const y = Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY));
+    // Strictly clamp within photo bounds (accounting for half brush radius so strokes never bleed outside)
+    const halfBrush = Math.max(2, brushSize / 2);
+    const x = Math.max(halfBrush, Math.min(canvas.width - halfBrush, (clientX - rect.left) * scaleX));
+    const y = Math.max(halfBrush, Math.min(canvas.height - halfBrush, (clientY - rect.top) * scaleY));
 
     return { x, y };
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
+    if (!isDrawing || !hasBackgroundImage || !backgroundImageElement) return;
     const canvas = drawCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -257,7 +266,7 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
   useImperativeHandle(ref, () => ({
     getMaskBase64: () => {
       const canvas = drawCanvasRef.current;
-      if (!canvas || canvas.width <= 0 || canvas.height <= 0 || !hasMaskStrokes) {
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0 || !hasMaskStrokes || !hasBackgroundImage) {
         return null;
       }
       try {
@@ -288,7 +297,7 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
     },
     getInputImageBase64: () => {
       const canvas = imageCanvasRef.current;
-      if (!canvas || canvas.width <= 0 || canvas.height <= 0) return null;
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0 || !hasBackgroundImage || !backgroundImageElement) return null;
       try {
         return canvas.toDataURL("image/jpeg", 0.95);
       } catch (err) {
@@ -297,14 +306,16 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
       }
     },
     clearCanvas,
+    resetPhotoAndMask,
     loadPresetImage,
     loadCustomImage,
     resizeCanvas: updateCanvasSize,
-    hasDrawnMask: () => hasMaskStrokes,
+    hasDrawnMask: () => Boolean(hasMaskStrokes && hasBackgroundImage),
     applyDetectedSurfaceMask: (
       box_2d: [number, number, number, number],
       polygon?: [number, number][]
     ) => {
+      if (!backgroundImageElement) return;
       const canvas = drawCanvasRef.current;
       if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext("2d");
@@ -422,53 +433,64 @@ export const CanvasDraw = forwardRef<CanvasDrawRef, CanvasDrawProps>(({ onImageU
         </div>
       </div>
 
-      {/* Interactive Canvas Container - Sized 1:1 to image aspect ratio */}
+      {/* Interactive Canvas Container - Sized strictly 1:1 to uploaded image aspect ratio */}
       <div className="w-full flex items-center justify-center overflow-hidden py-1">
-        <div
-          ref={containerRef}
-          style={
-            backgroundImageElement && backgroundImageElement.naturalWidth > 0
-              ? {
-                  aspectRatio: `${backgroundImageElement.naturalWidth} / ${backgroundImageElement.naturalHeight}`,
-                  maxHeight: "min(62vh, 520px)",
-                  maxWidth: "100%",
-                  width: "auto",
-                }
-              : {
-                  aspectRatio: "16 / 10",
-                  maxHeight: "min(55vh, 460px)",
-                  width: "100%",
-                }
-          }
-          className="relative rounded-2xl overflow-hidden border border-amber-500/40 shadow-xl bg-stone-100 flex items-center justify-center cursor-crosshair mx-auto transition-all"
-        >
-          <canvas
-            ref={imageCanvasRef}
-            className="absolute inset-0 z-0 w-full h-full block"
-            style={{ width: "100%", height: "100%" }}
-          />
-          <canvas
-            ref={drawCanvasRef}
-            onMouseDown={startDrawing}
-            onMouseMove={draw}
-            onMouseUp={stopDrawing}
-            onMouseLeave={stopDrawing}
-            onTouchStart={startDrawing}
-            onTouchMove={draw}
-            onTouchEnd={stopDrawing}
-            className="absolute inset-0 z-10 w-full h-full touch-none block"
-            style={{ width: "100%", height: "100%" }}
-          />
-
-          {!hasBackgroundImage && (
-            <div className="absolute z-20 pointer-events-none text-center px-4 py-3 rounded-xl bg-stone-900/80 backdrop-blur-md border border-amber-500/30 text-white">
-              <p className="text-sm font-semibold text-amber-300">Scratch Design Mode Active</p>
-              <p className="text-xs text-stone-300 mt-0.5">
-                Draw your target mosaic boundary above or upload a room photo
+        {hasBackgroundImage && backgroundImageElement && backgroundImageElement.naturalWidth > 0 ? (
+          <div
+            ref={containerRef}
+            style={{
+              aspectRatio: `${backgroundImageElement.naturalWidth} / ${backgroundImageElement.naturalHeight}`,
+              maxHeight: "min(62vh, 520px)",
+              maxWidth: "100%",
+            }}
+            className="relative rounded-2xl overflow-hidden border-2 border-amber-500/50 shadow-xl bg-stone-950 inline-flex items-center justify-center cursor-crosshair mx-auto select-none"
+          >
+            <img
+              src={backgroundImageElement.src}
+              alt="Target Space"
+              draggable={false}
+              className="block max-h-[min(62vh,520px)] max-w-full w-auto h-auto object-contain pointer-events-none select-none opacity-0"
+            />
+            <canvas
+              ref={imageCanvasRef}
+              className="absolute inset-0 z-0 w-full h-full block pointer-events-none"
+            />
+            <canvas
+              ref={drawCanvasRef}
+              onMouseDown={startDrawing}
+              onMouseMove={draw}
+              onMouseUp={stopDrawing}
+              onMouseLeave={stopDrawing}
+              onTouchStart={startDrawing}
+              onTouchMove={draw}
+              onTouchEnd={stopDrawing}
+              className="absolute inset-0 z-10 w-full h-full touch-none block"
+            />
+          </div>
+        ) : (
+          <div
+            ref={containerRef}
+            className="relative w-full min-h-[300px] sm:min-h-[360px] rounded-2xl overflow-hidden border-2 border-dashed border-stone-300 bg-stone-50 flex flex-col items-center justify-center p-6 text-center gap-3"
+          >
+            <canvas ref={imageCanvasRef} className="hidden" />
+            <canvas ref={drawCanvasRef} className="hidden" />
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
+              <Upload className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col gap-1 max-w-md">
+              <p className="text-sm font-serif font-bold text-stone-900">
+                Upload a Space Photo First to Apply a Mask
+              </p>
+              <p className="text-xs text-stone-500 leading-relaxed">
+                Masks can only be painted directly onto an uploaded photo so your mosaic fits strictly inside the image boundaries.
               </p>
             </div>
-          )}
-        </div>
+            <label className="mt-1 px-5 py-2.5 rounded-full text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white cursor-pointer flex items-center gap-2 shadow-sm transition-all">
+              <Upload className="w-3.5 h-3.5 text-amber-400" /> Choose Room Photo
+              <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );
