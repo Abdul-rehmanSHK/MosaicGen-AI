@@ -246,7 +246,7 @@ export function OptimizationManagerClient() {
               </strong>
             </p>
           </div>
-          <span className="text-[10px] text-neutral-500 font-mono">PRAGMA optimize supported</span>
+          <span className="text-[10px] text-neutral-500 font-mono">PostgreSQL ANALYZE supported</span>
         </div>
 
         {/* 3. Image & Asset Engine */}
@@ -386,7 +386,7 @@ export function OptimizationManagerClient() {
                 <Database className="w-4 h-4 text-gold-400" />
                 <h3 className="font-serif font-bold text-white text-base">Database Compaction & Maintenance</h3>
               </div>
-              <span className="text-[10px] font-mono text-emerald-400">SQLite + Prisma</span>
+              <span className="text-[10px] font-mono text-emerald-400">PostgreSQL + Prisma</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -418,7 +418,7 @@ export function OptimizationManagerClient() {
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
               <div className="text-xs text-neutral-300">
-                <p>Run query plan optimization (<code className="text-gold-400">PRAGMA optimize</code>) and delete expired authentication codes.</p>
+                <p>Run query planner statistics analysis (<code className="text-gold-400">ANALYZE</code>) and delete expired authentication codes.</p>
               </div>
 
               <button

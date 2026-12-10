@@ -1,9 +1,3 @@
-import OpenAI from "openai";
-
-const openai = process.env.OPENAI_API_KEY
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  : null;
-
 export interface GenerateMosaicParams {
   prompt: string;
   placement: string;
@@ -152,11 +146,8 @@ export async function parseDesignPromptWithAI(
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (apiKey) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2800);
-
-      const sysPrompt = `You are an elite architectural luxury mosaic tile designer.
+    const parserModels = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
+    const sysPrompt = `You are an elite architectural luxury mosaic tile designer.
 Analyze the prompt and placement, and output the visual design parameters.
 User Prompt: "${prompt}"
 Placement: "${placement}"
@@ -171,38 +162,44 @@ Return ONLY valid JSON matching this schema:
   "metallicColor": "#hex"
 }`;
 
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: sysPrompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
+    for (const parserModel of parserModels) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3500);
 
-      clearTimeout(timeoutId);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${parserModel}:generateContent?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: sysPrompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          const parsed = JSON.parse(text);
-          if (Array.isArray(parsed.primaryColors) && parsed.primaryColors.length > 0) {
-            console.log(`[AI DESIGN PARSER] ✨ Gemini extracted mosaic design spec: Theme="${parsed.themeName}", Shape=${parsed.tileShape}, Colors=${parsed.primaryColors.join(",")}`);
-            return {
-              themeName: parsed.themeName || "Bespoke Architectural Mosaic",
-              tileShape: parsed.tileShape || getFallbackTileShape(p, placement),
-              material: parsed.material || "glass",
-              primaryColors: parsed.primaryColors,
-              accentColor: parsed.accentColor || "#D4AF37",
-              metallicColor: parsed.metallicColor || "#E5C378",
-            };
+        clearTimeout(timeoutId);
+
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            const parsed = JSON.parse(text);
+            if (Array.isArray(parsed.primaryColors) && parsed.primaryColors.length > 0) {
+              console.log(`[AI DESIGN PARSER] ✨ ${parserModel} extracted mosaic design spec: Theme="${parsed.themeName}", Shape=${parsed.tileShape}`);
+              return {
+                themeName: parsed.themeName || "Bespoke Architectural Mosaic",
+                tileShape: parsed.tileShape || getFallbackTileShape(p, placement),
+                material: parsed.material || "glass",
+                primaryColors: parsed.primaryColors,
+                accentColor: parsed.accentColor || "#D4AF37",
+                metallicColor: parsed.metallicColor || "#E5C378",
+              };
+            }
           }
         }
+      } catch (err: any) {
+        console.warn(`[AI DESIGN PARSER NOTICE] ${parserModel} fallback:`, err?.message || err);
       }
-    } catch (err: any) {
-      console.warn("[AI DESIGN PARSER NOTICE]: Using local architectural design extractor:", err?.message || err);
     }
   }
 
@@ -840,120 +837,77 @@ export async function processMosaicGeneration(
     }
   }
 
-  // 2. Try Google Gemini / Nano Banana Image Generation if GEMINI_API_KEY is configured (for scratch generations or unmasked spaces)
+  // 2. Latest Nano Banana 3 Image Generation Engine (Flash image & legacy models removed)
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (!resultImageUrl && geminiApiKey) {
-    const preferredModel = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
-    const candidateModels = Array.from(new Set([
-      preferredModel,
-      "gemini-3.1-flash-image",
-      "gemini-2.5-flash-image",
-      "nano-banana-pro-preview",
-      "gemini-3.1-flash-lite-image",
-    ]));
+    const rawEnvModel = process.env.GEMINI_IMAGE_MODEL?.trim();
+    // Guard against stale flash-image env configs: strictly enforce latest Nano Banana 3 / Gemini 3 Pro Image models
+    const preferredModel =
+      rawEnvModel && !rawEnvModel.toLowerCase().includes("flash")
+        ? rawEnvModel
+        : "gemini-nano-banana-3";
 
-    for (const geminiModel of candidateModels) {
+    const candidateModels = Array.from(
+      new Set([
+        preferredModel,
+        "gemini-nano-banana-3",
+        "gemini-3-pro-image",
+        "gemini-3-pro-image-preview",
+      ])
+    );
+
+    const parts: any[] = [];
+    if (inputImageBase64 && inputImageBase64.startsWith("data:image")) {
+      const [header, base64Data] = inputImageBase64.split(",");
+      const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
+      parts.push({
+        inlineData: {
+          mimeType,
+          data: base64Data,
+        },
+      });
+    }
+
+    parts.push({
+      text: `You are an elite architectural mosaic specialist. Based on the architectural specification: ${surfaceGuideline} Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines laid seamlessly onto the target surface.`,
+    });
+
+    for (const nanoModel of candidateModels) {
       if (resultImageUrl) break;
-      console.log(`[AI GENERATION] Dispatching to Nano Banana image model (${geminiModel})...`);
+      console.log(`[NANO BANANA 3] Dispatching image synthesis to ${nanoModel}...`);
 
       try {
-        if (geminiModel.toLowerCase().includes("imagen")) {
-          // Imagen 3 predict API
-          const imagenRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:predict?key=${geminiApiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                instances: [{ prompt: fullPrompt }],
-                parameters: {
-                  sampleCount: 1,
-                  aspectRatio: "1:1",
-                },
-              }),
-            }
-          );
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${nanoModel}:generateContent?key=${geminiApiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: {
+                responseModalities: ["IMAGE"],
+              },
+            }),
+          }
+        );
 
-          const imagenData: any = await imagenRes.json();
-          if (imagenRes.ok && imagenData.predictions?.[0]?.bytesBase64Encoded) {
-            resultImageUrl = `data:image/png;base64,${imagenData.predictions[0].bytesBase64Encoded}`;
-            console.log(`[NANO BANANA SUCCESS] ✅ Live Mosaic Render Generated with ${geminiModel}!`);
+        const geminiData: any = await geminiRes.json();
+
+        if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
+          const imagePart = geminiData.candidates[0].content.parts.find(
+            (p: any) => p.inlineData?.data
+          );
+          if (imagePart) {
+            resultImageUrl = `data:${imagePart.inlineData.mimeType || "image/png"};base64,${imagePart.inlineData.data}`;
+            console.log(`[NANO BANANA 3 SUCCESS] ✅ Live Mosaic Render Generated with ${nanoModel}!`);
             break;
-          } else {
-            console.warn(`[NANO BANANA NOTICE] ${geminiModel}:`, imagenData.error?.message || "No image data returned.");
           }
         } else {
-          // Gemini multimodal image generation API (Nano Banana family)
-          const parts: any[] = [];
-
-          // If user uploaded a room photo / reference image, supply as inline multimodal context
-          if (inputImageBase64 && inputImageBase64.startsWith("data:image")) {
-            const [header, base64Data] = inputImageBase64.split(",");
-            const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
-            parts.push({
-              inlineData: {
-                mimeType,
-                data: base64Data,
-              },
-            });
-          }
-
-          parts.push({
-            text: `You are an elite architectural mosaic specialist. Based on the uploaded space photo: ${surfaceGuideline} Create an ultra-luxurious, handcrafted architectural mosaic tile installation strictly matching this design prompt: ${fullPrompt}. Must ONLY generate a true mosaic tile design composed of individual hand-cut tesserae chips and visible grout lines laid seamlessly onto the target surface.`,
-          });
-
-          const geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ parts }],
-                generationConfig: {
-                  responseModalities: ["IMAGE"],
-                },
-              }),
-            }
-          );
-
-          const geminiData: any = await geminiRes.json();
-
-          if (geminiRes.ok && geminiData.candidates?.[0]?.content?.parts) {
-            const imagePart = geminiData.candidates[0].content.parts.find(
-              (p: any) => p.inlineData?.data
-            );
-            if (imagePart) {
-              resultImageUrl = `data:${imagePart.inlineData.mimeType || "image/png"};base64,${imagePart.inlineData.data}`;
-              console.log(`[NANO BANANA SUCCESS] ✅ Live Mosaic Render Generated with ${geminiModel}!`);
-              break;
-            }
-          } else {
-            console.warn(`[NANO BANANA NOTICE] ${geminiModel}:`, geminiData.error?.message || "No image data returned.");
-          }
+          console.warn(`[NANO BANANA 3 NOTICE] ${nanoModel}:`, geminiData.error?.message || "No image data returned.");
         }
       } catch (geminiErr: any) {
-        console.warn(`[NANO BANANA WARNING] Error querying ${geminiModel}:`, geminiErr?.message || geminiErr);
+        console.warn(`[NANO BANANA 3 WARNING] Error querying ${nanoModel}:`, geminiErr?.message || geminiErr);
       }
-    }
-  }
-
-  // 3. Fallback to OpenAI DALL-E 3 if available and Gemini didn't return an image
-  if (!resultImageUrl && openai) {
-    console.log("[AI GENERATION] Dispatching to OpenAI DALL-E 3...");
-    try {
-      const response = await openai.images.generate({
-        model: "dall-e-3",
-        prompt: fullPrompt,
-        n: 1,
-        size: "1024x1024",
-      });
-
-      if (response && response.data && response.data[0]?.url) {
-        resultImageUrl = response.data[0].url;
-        console.log("[OPENAI SUCCESS] DALL-E 3 image URL generated.");
-      }
-    } catch (err: any) {
-      console.warn("[OPENAI NOTICE] DALL-E generation unavailable:", err?.message || err);
     }
   }
 

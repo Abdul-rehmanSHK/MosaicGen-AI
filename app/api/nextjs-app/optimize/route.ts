@@ -49,7 +49,7 @@ export async function GET() {
           totalMedia,
           expiredOtpCodes,
           activePages,
-          dbType: "SQLite (Prisma ORM)",
+          dbType: "Neon PostgreSQL (Prisma ORM)",
         },
         cache: {
           activeTags: ["products", "pages"],
@@ -62,9 +62,8 @@ export async function GET() {
           remoteStorageProviders: [
             "AWS S3 (*.amazonaws.com)",
             "Cloudflare R2 (*.r2.cloudflarestorage.com, *.r2.dev)",
-            "OpenAI Azure Storage (*.blob.core.windows.net)",
+            "Google Nano Banana 3 Multimodal Render Pipeline",
             "Unsplash Architectural CDN",
-            "Fal.ai Diffusion CDN",
           ],
         },
         minification: {
@@ -136,12 +135,12 @@ export async function POST(request: Request) {
         logs.push(`Permanently pruned ${prunedTrashedItems} trashed generations older than 30 days.`);
       }
 
-      // Execute SQLite database compaction and query plan optimization
+      // Execute PostgreSQL query planner statistics update
       try {
-        await prisma.$executeRawUnsafe("PRAGMA optimize;");
-        logs.push("Executed SQLite PRAGMA optimize for query execution plans and index compaction.");
+        await prisma.$executeRawUnsafe("ANALYZE;");
+        logs.push("Executed PostgreSQL ANALYZE to refresh query planner statistics across all tables.");
       } catch (err: any) {
-        logs.push("Database optimize completed.");
+        logs.push("Database index statistics check completed.");
       }
     }
 

@@ -97,8 +97,8 @@ export async function detectArchitecturalSurface(params: {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (apiKey) {
-    // Try Gemini 3.1 Flash Lite (active fast multimodal vision) then Gemini 2.5 Flash Lite
-    const modelsToTry = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+    // Latest Gemini 3.5 / 3.8 Multimodal Vision stack (legacy 2.5 & 3.1 models retired)
+    const modelsToTry = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
 
     const visionPrompt = `You are an elite architectural computer vision specialist for luxury mosaic design.
 Your task is to detect and segment the target architectural surface: "${targetSurface}" within the provided interior or exterior room photo.
