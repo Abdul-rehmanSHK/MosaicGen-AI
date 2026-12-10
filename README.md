@@ -1,114 +1,92 @@
-# Zakiah Mosaics AI Surface & Floor Studio 🏛️✨
+# Zakiah Mosaics — AI Surface & Architectural Design Studio 🏛️✨
 
-> **Production-Ready, Full-Stack Architectural Surface & Floor Design Application** for Zakiah Mosaics Studio. Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma ORM, Auth.js (v5), and AI Image Inpainting Integration.
-
----
-
-## 🌟 Core Features & Modules
-
-### 🎨 1. AI Mosaic Design Studio & Interactive Mask Canvas (`/studio`)
-- **Dual-Mode Canvas**: Upload room photography or sketch custom mask boundaries on an interactive HTML5 Canvas with adjustable brush sizes, eraser, clear mask, and room backdrops (*Foyer Rotunda*, *Master Bath*, *Chef Kitchen*, *Infinity Pool*).
-- **Architectural Placement Pills**: Select surface placement (*Auto-detect*, *Floor Medallion*, *Backsplash*, *Accent Wall*, *Pool & Wellness*, *Entryway & Rotunda*).
-- **Style & Texture Reference Catalog**: Select material anchors from Italian marble medallions, Byzantine glass, and waterjet floor carpets.
-- **Surface Specs Controls**: Polish finishes (*Polished High-Gloss*, *Satin Honed*, *Antiqued Tumbled*, *Textured Matte*) and grout accents (*Champagne Gold*, *Pure Thassos White*, *Charcoal Slate*, *Platinum Silver*).
-
-### 🔑 2. Email OTP Verification Pipeline (5-Minute Expiry)
-- **Pre-Generation Verification**: Intercepts the generation trigger with a 6-digit verification code sent via email.
-- **5-Minute Countdown Expiry**: Enforces a strict 5-minute expiration timer with a live countdown clock (`05:00`).
-- **Resend Code**: Instant code regeneration option for clients.
-- **Image Generation Phase**: Unlocks the AI image rendering engine upon 6-digit verification.
-
-### 💬 3. Dual Frontend Action Modals
-- **Request Quote & Sample Box**: Order physical mesh tesserae sample boxes and architectural cost breakdowns.
-- **Talk to Surface Specialist**: Book direct phone consultations with Italian marble engineers (selectable phone number, preferred time slot, and call notes).
-
-### 📄 4. Dynamic CMS Architectural Showcase (`/[slug]`)
-- Render dynamic architectural pages from PostgreSQL / Prisma DB records using the high-impact **Architectural Hero Showcase Template**:
-  - Full-width editorial parallax hero banner with custom headline, storytelling copy, and studio CTAs.
-  - Bespoke value proposition section highlighting Italian tesserae craftsmanship and waterjet engineering.
-  - Dynamically configured product catalog showcase grid.
-  - Integrated quote inquiry drawer for high-value client acquisition.
-
-### 🛡️ 5. Dedicated NextJS App Admin Portal (`/nextjs-app`)
-- **Protected Route Middleware**: Protects all `/nextjs-app/*` routes using Auth.js (v5) JWT role verification (`role: "ADMIN"` or `"CONTENT_EDITOR"`). Unauthenticated attempts automatically open `/login`.
-- **Analytics Overview (`/nextjs-app`)**: Monitors registered users, total AI renderings, API compute cost estimates ($0.04/render), and active lead inquiries.
-- **Pages CMS (`/nextjs-app/pages`)**: Seamlessly edit dynamic architectural showcase landing pages with live hero WebP upload and product showcase selection.
-- **Aesthetic Finder CMS (`/nextjs-app/finder`)**: Configure the 5-step aesthetic finder wizard styles, shapes, and color swatches.
-- **Products Catalog (`/nextjs-app/products`)**: Manage tile reference images, categories, specs JSON, and prices per sq.ft.
-- **AI Generations (`/nextjs-app/generations`)**: Inspect full renders, view verified client emails, download high-res files, and manage trash/restores.
-- **Client Inquiries (`/nextjs-app/inquiries`)**: Track incoming quote inquiries and specialist calls with lead status management.
-- **Appearance & Navigation (`/nextjs-app/appearance`)**: Manage brand names, header menus, and footer specifications.
-
-### 🌓 6. Luxury Theme Switcher
-- **Obsidian Dark & Pearl Light Modes**: Smooth theme toggle with `localStorage` state persistence.
-- Obsidian black (`#08080A`) with brushed gold accents (`#CBA741`) in Dark mode, and champagne alabaster (`#FAF8F5`) with soft pearl cards in Light mode.
+> **Production-Ready, Full-Stack Architectural Surface & Mosaic Design Platform** for Zakiah Mosaics Studio. Built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Neon PostgreSQL + Prisma ORM, Auth.js (v5), **Nano Banana 3** AI Image Synthesis, and **Gemini 3.5 / 3.8** Multimodal Surface Vision.
 
 ---
 
-## 🛠️ Technology Stack
+## 🌟 Core Features & Studio Workflows
 
-| Layer | Technology |
-| :--- | :--- |
-| **Framework** | Next.js 14/15 (App Router) with TypeScript |
-| **Styling & UI** | Tailwind CSS, Lucide Icons, Custom Glassmorphism, Google Fonts (*Cinzel* & *Inter*) |
-| **Database & ORM** | SQLite / PostgreSQL with Prisma ORM |
-| **Authentication** | Auth.js (NextAuth v5) Credentials Provider with `bcryptjs` hashing & RBAC |
-| **Canvas & Sketching** | HTML5 Canvas API with brush masking & room image compositing |
-| **Storage & AI Engine** | AWS S3 / Cloudflare R2 SDK, OpenAI DALL-E 3 / fal.ai SDK |
+### 🎨 1. Customize Your Space — Room Photo & Strict Photo-Locked Mask Studio (`/`)
+- **Room Photo Upload & Drag-and-Drop**: Upload JPEG, PNG, or WebP interior/exterior photography up to 10 MB.
+- **Multimodal AI Surface Detection (`lib/surfaceDetector.ts`)**: Powered by **Gemini 3.5 Flash Lite & Gemini 3.8 Flash** vision to automatically locate and segment *Auto-detect*, *Backsplash*, *Accent wall*, *Floor medallion*, *Pool*, *Entryway*, or custom surfaces within `0–1000` normalized photo coordinates.
+- **Strict On-Photo-Only 1:1 Mask Tool (`CanvasDraw.tsx`)**:
+  - Dynamically locks canvas geometry 1:1 to the uploaded photo's natural aspect ratio (zero sidebars, zero spill outside the image).
+  - Gold mask brush, eraser, brush size slider, and brush-radius boundary clamping ensure masks apply strictly inside the photograph.
+- **Strict Prompt & Specification Adherence**:
+  - **Surface Finishes**: *Polished High-Gloss*, *Satin Honed*, *Antiqued Tumbled*, *Textured Matte*.
+  - **Grout Lines**: *Champagne Gold*, *Pure Thassos White*, *Charcoal Slate*, *Platinum Silver*.
+
+### ✨ 2. Imagine From Scratch — Pure Generative Mosaic Studio (`/from-scratch`)
+- Text-to-mosaic synthesis for standalone architectural murals, tile patterns, and floor medallions without requiring a room photo.
+- Live **Inspiration Catalog Gallery** synced directly with the admin Product Catalog.
+
+### 🧭 3. Find Your Aesthetic — Interactive Style Curator (`/finder`)
+- 4-step interactive quiz (*Style*, *Geometric Shape & Aspect Ratio*, *Color Story*, *Target Space*) generating tailored mosaic compositions in true landscape (`1200×750`), portrait (`750×1200`), or medallion/square (`1024×1024`) aspect ratios.
+
+### 🔑 4. Frictionless Email OTP Verification & Client Portfolio
+- **Pre-Generation OTP Gate**: 6-digit email verification code (5-minute expiry) via Gmail SMTP (`nodemailer`) / `Resend` API with 7-day HMAC-SHA256 verification tokens (`zm_verified_token`).
+- **My Generations Portfolio**: Clients can view, compare, and download high-resolution renders anytime.
+- **Material Estimator & Conversion Modals**: Automatic `sq.ft`, hand-cut tesserae chip count (`~144 chips/sq.ft`), and fabrication cost estimation connected to **Request Quote / Sample Box** and **Speak to a Specialist** modals.
+
+### 🛡️ 5. Enterprise Admin Portal & CMS (`/nextjs-app`)
+Protected by **Auth.js v5** middleware with Role-Based Access Control (`ADMIN` & `CONTENT_EDITOR`):
+- **Dashboard & Analytics (`/nextjs-app`)**: Live telemetry on client accounts, AI renders, and quote inquiries.
+- **AI Studio Generations (`/nextjs-app/generations`)**: Client-grouped generation portfolios, full-res downloads, and Trash Box restore/purge.
+- **Products Catalog (`/nextjs-app/products`)**: Manage authentic mosaic products, `$ / sq.ft` pricing, specs JSON, and studio visibility flags.
+- **Pages Content CMS (`/nextjs-app/pages`)**: Edit studio headlines/copy and publish dynamic showcase pages at `/[slug]`.
+- **Client Inquiries CRM (`/nextjs-app/inquiries`)**: Manage quote & specialist leads (`NEW`, `CONTACTED`, `IN_PROGRESS`, `CLOSED`), notes, and quote values.
+- **Media Library (`/nextjs-app/media`)**: Sharp-powered image compression and asset management.
+- **Appearance & Navigation (`/nextjs-app/appearance`)**: Customize brand identity, header navigation, footer links, and contact info.
+- **Optimization & Cache (`/nextjs-app/optimization`)**: On-demand Next.js tagged cache invalidation (`products`, `pages`) and PostgreSQL `ANALYZE` maintenance.
+- **Users & Roles (`/nextjs-app/users`)**: Admin and Content Editor account management.
 
 ---
 
-## 🔑 Initial Demo Credentials
+## 🧠 Multi-Tier AI & Image Engine (`lib/ai.ts`)
 
-| Role | Email | Password | Access Level |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@mosaic.com` | `admin123` | Full Access to `/nextjs-app` Admin Portal |
-| **Demo User** | `user@mosaic.com` | `user123` | Standard Client Account |
+| Component | Model / Engine | Role |
+| :--- | :--- | :--- |
+| **Image Synthesis** | **Nano Banana 3** (`gemini-nano-banana-3`, `gemini-3-pro-image`) | Primary high-resolution mosaic texture and concept generation (legacy Flash image models retired). |
+| **Surface Vision** | `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-3.5-flash` | Multimodal room surface segmentation (`box_2d` & perspective polygons). |
+| **Design Spec Parser** | `gemini-3.5-flash-lite` / `gemini-3.8-flash` + Rule Engine | Extracts exact hex color palettes, metallic accents, and tile geometry (*Star & Cross*, *Fish Scale*, *Hexagon*, *Herringbone*, *Medallion*, *Diamond*, *Subway*, *Wave*). |
+| **Strict Photo Compositor** | **Sharp + Artisan SVG Tesserae Engine** | RGBA pixel-locked mask compositing (`alpha = 255` inside mask, `alpha = 0` outside) keeping 100% of unmasked room pixels untouched. |
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Environment Configuration (`.env.local.example`)
 
-### 1. Clone & Install Dependencies
-```bash
-git clone https://github.com/Abdul-rehmanSHK/MosaicGen-AI.git
-cd MosaicGen-AI
-npm install
-```
+Copy `.env.local.example` to `.env.local` (or configure in **Vercel Project Settings → Environment Variables**):
 
-### 2. Configure Environment Variables
-Create a `.env` file in the root directory:
 ```env
-# Database Connection
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://..."
+DIRECT_URL="postgresql://..."
 
-# NextAuth Configuration
-AUTH_SECRET="ai-mosaic-luxury-studio-secret-key-2026-super-secure"
-NEXTAUTH_URL="http://localhost:3000"
+AUTH_SECRET="your-secure-auth-secret"
+NEXTAUTH_URL="https://mosaic-gen-ai.vercel.app"
 
-# AI Engine Credentials (Optional: Engine will fallback to luxury mosaic neural shader when missing)
-OPENAI_API_KEY=""
+GEMINI_API_KEY="your-google-ai-studio-key"
+GEMINI_IMAGE_MODEL="gemini-nano-banana-3"
 
-# Cloud Storage Credentials (Optional: Engine will fallback to encoded canvas storage when missing)
-AWS_ACCESS_KEY_ID=""
-AWS_SECRET_ACCESS_KEY=""
-AWS_REGION="us-east-1"
-AWS_S3_BUCKET_NAME="ai-mosaic-bucket"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="465"
+SMTP_USER="your-email@gmail.com"
+SMTP_PASS="your-16-char-app-password"
 ```
 
-### 3. Initialize & Seed Database
+---
+
+## 🛠️ Local Development & Production Build
+
 ```bash
+npm install
 npx prisma db push
-npx prisma db seed
-```
-
-### 4. Run Local Development Server
-```bash
 npm run dev
 ```
-Navigate to `http://localhost:3000` to launch the app!
-- **Studio & Frontend**: `http://localhost:3000/studio`
-- **NextJS App Admin Login**: `http://localhost:3000/nextjs-app`
+
+Build for production (runs `prisma generate` + `next build`):
+```bash
+npm run build
+```
 
 ---
 
