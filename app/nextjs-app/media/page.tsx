@@ -22,10 +22,10 @@ export default async function AdminMediaPage() {
   };
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-3xl font-serif font-bold text-white">Media Library & Optimizer</h1>
-        <p className="text-xs text-neutral-400 mt-1">
+    <div className="flex flex-col gap-6 pt-1">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900">Media Library & Optimizer</h1>
+        <p className="text-xs sm:text-sm text-stone-500">
           Upload and manage studio assets. All uploaded imagery is automatically compressed and converted to modern WebP format for high performance.
         </p>
       </div>
