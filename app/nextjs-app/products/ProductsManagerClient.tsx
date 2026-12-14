@@ -980,14 +980,14 @@ export function ProductsManagerClient({
                 </div>
               </div>
 
-              {/* Material Specs & Pricing Card */}
+              {/* Pricing Card */}
               <div className="p-6 rounded-3xl bg-white border border-stone-200 shadow-sm flex flex-col gap-4">
                 <div className="border-b border-stone-100 pb-3 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-stone-700" />
-                  <h3 className="font-serif font-bold text-stone-900 text-base">Material Specs & Pricing</h3>
+                  <h3 className="font-serif font-bold text-stone-900 text-base">Pricing</h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-stone-700 font-medium">Price / sq.ft ($)</label>
                     <input
@@ -997,28 +997,6 @@ export function ProductsManagerClient({
                       value={pricePerSqFt}
                       onChange={(e) => setPricePerSqFt(e.target.value)}
                       className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white font-mono text-sm font-semibold"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-stone-700 font-medium">Primary Material</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Handmade Glazed Terracotta"
-                      value={material}
-                      onChange={(e) => setMaterial(e.target.value)}
-                      className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-stone-700 font-medium">Surface Finish</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Traditional Chiseled Enamel"
-                      value={finish}
-                      onChange={(e) => setFinish(e.target.value)}
-                      className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white"
                     />
                   </div>
                 </div>
@@ -1132,12 +1110,6 @@ export function ProductsManagerClient({
                     <p className="text-xs text-stone-500 line-clamp-2 leading-relaxed">
                       {description || "No description provided yet."}
                     </p>
-
-                    <div className="mt-2 pt-2 border-t border-stone-100 flex items-center justify-between text-[10px] font-mono text-stone-500">
-                      <span>{material}</span>
-                      <span>•</span>
-                      <span>{finish}</span>
-                    </div>
                   </div>
                 </div>
 
