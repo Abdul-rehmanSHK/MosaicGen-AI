@@ -773,52 +773,6 @@ export function DesignStudio({
                 />
               </div>
 
-              {/* Surface Finish & Grout Specifications */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-stone-400">
-                    SURFACE FINISH
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {FINISHES.map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setFinish(f)}
-                        className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer font-medium ${
-                          finish === f
-                            ? "bg-white text-stone-900 border border-solid border-gold-500 shadow-2xs font-semibold ring-1 ring-gold-400/30"
-                            : "bg-stone-100/80 hover:bg-stone-200/80 text-stone-600 border border-transparent"
-                        }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-stone-400">
-                    GROUT SPECIFICATION
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {GROUT_COLORS.map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => setGroutColor(g)}
-                        className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer font-medium ${
-                          groutColor === g
-                            ? "bg-white text-stone-900 border border-solid border-gold-500 shadow-2xs font-semibold ring-1 ring-gold-400/30"
-                            : "bg-stone-100/80 hover:bg-stone-200/80 text-stone-600 border border-transparent"
-                        }`}
-                      >
-                        {g}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
               {/* Action row with Render button */}
               <div className="pt-2 border-t border-stone-100 flex items-center justify-end">
                 <button
@@ -1040,49 +994,6 @@ export function DesignStudio({
                     <ArrowUp className="w-5 h-5" />
                   )}
                 </button>
-              </div>
-
-              {/* Surface Finish & Grout Settings Row */}
-              <div className="pt-2.5 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-stone-400 mr-1">
-                    FINISH:
-                  </span>
-                  {FINISHES.map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setFinish(f)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] transition-all cursor-pointer ${
-                        finish === f
-                          ? "bg-stone-900 text-white font-semibold shadow-2xs"
-                          : "bg-stone-100/80 hover:bg-stone-200/70 text-stone-600"
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-stone-400 mr-1">
-                    GROUT:
-                  </span>
-                  {GROUT_COLORS.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setGroutColor(g)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] transition-all cursor-pointer ${
-                        groutColor === g
-                          ? "bg-stone-900 text-white font-semibold shadow-2xs"
-                          : "bg-stone-100/80 hover:bg-stone-200/70 text-stone-600"
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
               </div>
             </div>
 
