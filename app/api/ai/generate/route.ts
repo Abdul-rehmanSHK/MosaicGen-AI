@@ -90,7 +90,9 @@ export async function POST(request: Request) {
 
     // -------------------------------------------------------------------------
     // 3. User-Specific Upstash Rate Limiting (5 requests per 60s per User/Email)
+    // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE
     // -------------------------------------------------------------------------
+    /*
     const clientIp =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       request.headers.get("x-real-ip") ||
@@ -119,6 +121,7 @@ export async function POST(request: Request) {
         }
       );
     }
+    */
 
     // -------------------------------------------------------------------------
     // 4. Verification Check
@@ -169,7 +172,8 @@ export async function POST(request: Request) {
     }
 
     // -------------------------------------------------------------------------
-    // 5. Total Free Previews Quota (Temporarily Uncapped / Unlimited for testing & refinement)
+    // 5. Total Free Previews Quota (5 per user)
+    // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE
     // -------------------------------------------------------------------------
     let generationCount = 0;
     try {
@@ -185,6 +189,23 @@ export async function POST(request: Request) {
     } catch (countErr) {
       console.warn("Could not retrieve generation count:", countErr);
     }
+
+    /*
+    const MAX_FREE_GENERATIONS = 5;
+    if (generationCount >= MAX_FREE_GENERATIONS) {
+      return NextResponse.json(
+        {
+          error: "LIMIT_REACHED",
+          message: `You have reached the maximum limit of ${MAX_FREE_GENERATIONS} free previews for ${userCleanEmail}.`,
+          email: userCleanEmail,
+          usedCount: generationCount,
+          maxLimit: MAX_FREE_GENERATIONS,
+          remaining: 0,
+        },
+        { status: 403 }
+      );
+    }
+    */
 
     // -------------------------------------------------------------------------
     // 6. Product Lookup & Upload Handling
@@ -278,7 +299,11 @@ export async function POST(request: Request) {
     });
 
     const newUsedCount = generationCount + 1;
-    const remaining = 999;
+    // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE 5-PER-USER LIMIT
+    // const maxLimit = 5;
+    // const remaining = Math.max(0, maxLimit - newUsedCount);
+    const maxLimit = 999999;
+    const remaining = 999999;
 
     return NextResponse.json(
       {
@@ -290,9 +315,10 @@ export async function POST(request: Request) {
         estimatedMaterialCost: aiResult.estimatedMaterialCost,
         promptApplied: aiResult.promptApplied,
         usedCount: newUsedCount,
-        maxLimit: 999,
+        maxLimit,
         remaining,
-      },
+      }
+      /*
       {
         headers: {
           "X-RateLimit-Limit": rateLimitResult.limit.toString(),
@@ -300,6 +326,7 @@ export async function POST(request: Request) {
           "X-RateLimit-Reset": rateLimitResult.reset.toString(),
         },
       }
+      */
     );
   } catch (error: any) {
     console.error("AI Generation API Error:", error);

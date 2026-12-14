@@ -50,7 +50,9 @@ export function MyGenerationsModal({
   const [inputEmail, setInputEmail] = useState<string>("");
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
   const [usedCount, setUsedCount] = useState<number>(0);
-  const maxLimit = 5;
+  // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE 5-PER-USER LIMIT
+  // const maxLimit = 5;
+  const maxLimit = 999999;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -241,7 +243,8 @@ export function MyGenerationsModal({
               </div>
             </div>
 
-            {/* Quota Progress Banner Card */}
+            {/* Quota Progress Banner Card — TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING */}
+            {/*
             {activeEmail && (
               <div className="p-3 sm:p-3.5 rounded-2xl bg-stone-50 border border-stone-200 flex flex-col gap-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
@@ -265,7 +268,6 @@ export function MyGenerationsModal({
                   </span>
                 </div>
 
-                {/* Progress Bar */}
                 <div className="w-full h-1.5 rounded-full bg-stone-200 overflow-hidden">
                   <div
                     className="h-full bg-stone-900 transition-all duration-500"
@@ -294,6 +296,7 @@ export function MyGenerationsModal({
                 </div>
               </div>
             )}
+            */}
 
             {/* Email Lookup Bar */}
             <form
@@ -562,7 +565,8 @@ export function MyGenerationsModal({
           {/* Bottom Fixed Footer */}
           <div className="shrink-0 border-t border-stone-100 px-5 sm:px-7 py-3 bg-stone-50/70 flex items-center justify-between text-xs text-stone-500">
             <span className="font-mono">
-              Total Rendered: <strong className="text-stone-900">{usedCount} of {maxLimit} Previews</strong>
+              Total Rendered: <strong className="text-stone-900">{usedCount} Previews</strong>
+              {/* Total Rendered: <strong className="text-stone-900">{usedCount} of {maxLimit} Previews</strong> */}
             </span>
             <button
               type="button"

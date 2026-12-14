@@ -95,8 +95,11 @@ export async function GET(request: Request) {
       }
     }
 
-    const maxLimit = 5;
-    const remaining = Math.max(0, maxLimit - totalCount);
+    // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE 5-PER-USER LIMIT
+    // const maxLimit = 5;
+    // const remaining = Math.max(0, maxLimit - totalCount);
+    const maxLimit = 999999;
+    const remaining = 999999;
 
     return NextResponse.json({
       success: true,

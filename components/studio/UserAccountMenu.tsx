@@ -20,7 +20,9 @@ export function UserAccountMenu({
   const [isOpen, setIsOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [usedCount, setUsedCount] = useState(0);
-  const maxLimit = 5;
+  // TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING — UNCOMMENT TO RESTORE 5-PER-USER LIMIT
+  // const maxLimit = 5;
+  const maxLimit = 999999;
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Derive initials from email (e.g. "abdd6965@gmail.com" -> "AB")
@@ -84,7 +86,8 @@ export function UserAccountMenu({
             </span>
           </div>
 
-          {/* Quota Progress: Free Previews (e.g. 3 / 5) */}
+          {/* Quota Progress: Free Previews (e.g. 3 / 5) — TEMPORARILY COMMENTED OUT FOR UNLIMITED TESTING */}
+          {/*
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-500">
@@ -95,7 +98,6 @@ export function UserAccountMenu({
               </span>
             </div>
 
-            {/* Progress Bar */}
             <div className="w-full h-1.5 rounded-full bg-stone-100 border border-stone-200 overflow-hidden">
               <div
                 className="h-full bg-stone-900 rounded-full transition-all duration-300"
@@ -107,6 +109,7 @@ export function UserAccountMenu({
               {remaining > 0 ? `${remaining} previews remaining.` : "0 previews remaining (Limit reached)."}
             </span>
           </div>
+          */}
 
           {/* Action Links */}
           <div className="flex flex-col gap-1.5 pt-2 border-t border-stone-100">
