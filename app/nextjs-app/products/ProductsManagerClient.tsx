@@ -961,27 +961,6 @@ export function ProductsManagerClient({
                     />
                   </div>
 
-                  {/* Shape & Description */}
-                  <div className="flex flex-col gap-2">
-                    <label className="text-stone-700 font-medium">Geometric Composition / Shape</label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SHAPES.map((sh) => (
-                        <button
-                          key={sh}
-                          type="button"
-                          onClick={() => setShapeVal(sh)}
-                          className={`px-3 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
-                            shapeVal === sh
-                              ? "bg-stone-900 text-white font-semibold"
-                              : "bg-stone-100 hover:bg-stone-200 text-stone-700"
-                          }`}
-                        >
-                          {sh}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   <div className="flex flex-col gap-1.5">
                     <label className="text-stone-700 font-medium">Description & Craftsmanship Notes</label>
                     <textarea
