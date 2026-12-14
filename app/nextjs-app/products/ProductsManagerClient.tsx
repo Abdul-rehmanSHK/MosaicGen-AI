@@ -933,61 +933,32 @@ export function ProductsManagerClient({
                     />
                   </div>
 
-                  {/* Surface Placement & Color Story */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-2">
-                      <label className="text-stone-700 font-medium">Surface Space / Placement</label>
-                      <div className="flex flex-wrap gap-1">
-                        {SPACE_PLACEMENTS.map((sp) => (
-                          <button
-                            key={sp}
-                            type="button"
-                            onClick={() => setSpaceVal(sp)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
-                              spaceVal === sp
-                                ? "bg-stone-900 text-white font-semibold"
-                                : "bg-stone-100 hover:bg-stone-200 text-stone-700"
-                            }`}
-                          >
-                            {sp}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="text"
-                        value={spaceVal}
-                        onChange={(e) => setSpaceVal(e.target.value)}
-                        placeholder="e.g. Backsplash or Wall"
-                        className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white text-xs"
-                      />
+                  {/* Surface Placement */}
+                  <div className="flex flex-col gap-2">
+                    <label className="text-stone-700 font-medium">Surface Space / Placement</label>
+                    <div className="flex flex-wrap gap-1">
+                      {SPACE_PLACEMENTS.map((sp) => (
+                        <button
+                          key={sp}
+                          type="button"
+                          onClick={() => setSpaceVal(sp)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
+                            spaceVal === sp
+                              ? "bg-stone-900 text-white font-semibold"
+                              : "bg-stone-100 hover:bg-stone-200 text-stone-700"
+                          }`}
+                        >
+                          {sp}
+                        </button>
+                      ))}
                     </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-stone-700 font-medium">Color Story / Palette</label>
-                      <div className="flex flex-wrap gap-1">
-                        {COLOR_STORIES.map((col) => (
-                          <button
-                            key={col}
-                            type="button"
-                            onClick={() => setColorVal(col)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] transition-all cursor-pointer ${
-                              colorVal === col
-                                ? "bg-stone-900 text-white font-semibold"
-                                : "bg-stone-100 hover:bg-stone-200 text-stone-700"
-                            }`}
-                          >
-                            {col}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="text"
-                        value={colorVal}
-                        onChange={(e) => setColorVal(e.target.value)}
-                        placeholder="e.g. Gold & White or Emerald"
-                        className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white text-xs"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      value={spaceVal}
+                      onChange={(e) => setSpaceVal(e.target.value)}
+                      placeholder="e.g. Backsplash or Wall"
+                      className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-stone-900 focus:outline-none focus:border-stone-800 focus:bg-white text-xs"
+                    />
                   </div>
 
                   {/* Shape & Description */}
